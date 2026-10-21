@@ -54,11 +54,7 @@ pub const Glyphs = struct {
         const after = self.len - count + with.len;
         if (after > capacity) return false;
         const tail = self.items[at + count .. self.len];
-        if (with.len > count) {
-            @memmove(self.items[at + with.len .. after][0..tail.len], tail);
-        } else {
-            @memmove(self.items[at + with.len .. after][0..tail.len], tail);
-        }
+        @memmove(self.items[at + with.len .. after], tail);
         @memcpy(self.items[at..][0..with.len], with);
         self.len = after;
         return true;

@@ -972,7 +972,7 @@ const Machine = struct {
         if (self.width_seen) return;
         self.width_seen = true;
         if (extra and self.top > 0) {
-            @memmove(self.stack[0 .. self.top - 1][0..self.stack[1..self.top].len], self.stack[1..self.top]);
+            @memmove(self.stack[0 .. self.top - 1], self.stack[1..self.top]);
             self.top -= 1;
         }
     }
