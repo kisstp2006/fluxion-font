@@ -161,7 +161,7 @@ fn drawLine(
 /// Not checked for existence here - the read that follows reports a missing
 /// file better than a guess would, and with the path in the message.
 fn defaultFont() []const u8 {
-    return switch (@import("builtin").os.tag) {
+    return switch (@import("builtin").target.os.tag) {
         .windows => "C:/Windows/Fonts/consola.ttf",
         .macos => "/System/Library/Fonts/Supplemental/Arial.ttf",
         else => "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",

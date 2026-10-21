@@ -106,7 +106,7 @@ pub const Glyphs = struct {
         if (hidden_count == 0) return;
         var kept: usize = 0;
         for (self.pending.slice()) |glyph| {
-            if (std.mem.indexOfScalar(u16, hidden[0..hidden_count], glyph) != null) continue;
+            if (std.mem.findScalar(u16, hidden[0..hidden_count], glyph) != null) continue;
             self.pending.items[kept] = glyph;
             kept += 1;
         }

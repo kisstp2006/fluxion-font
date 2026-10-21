@@ -58,12 +58,24 @@ pub fn isInvisible(cp: u21) bool {
     };
 }
 
+/// The character that is exactly `bytes`: what `std.unicode.utf8Decode` did,
+/// by the length, which is how the standard library asks it to be said now.
+pub fn decodeOne(bytes: []const u8) !u21 {
+    return switch (bytes.len) {
+        1 => bytes[0],
+        2 => std.unicode.utf8Decode2(bytes[0..2].*),
+        3 => std.unicode.utf8Decode3(bytes[0..3].*),
+        4 => std.unicode.utf8Decode4(bytes[0..4].*),
+        else => error.Utf8InvalidStartByte,
+    };
+}
+
 /// One character, and how many bytes it took. Invalid UTF-8 is one byte that
 /// stands for itself, so nothing that walks text this way gets stuck on it.
 pub fn decode(text: []const u8, at: usize) struct { cp: u21, len: usize } {
     const length = std.unicode.utf8ByteSequenceLength(text[at]) catch return .{ .cp = 0xFFFD, .len = 1 };
     if (at + length > text.len) return .{ .cp = 0xFFFD, .len = 1 };
-    const cp = std.unicode.utf8Decode(text[at..][0..length]) catch return .{ .cp = 0xFFFD, .len = 1 };
+    const cp = decodeOne(text[at..][0..length]) catch return .{ .cp = 0xFFFD, .len = 1 };
     return .{ .cp = cp, .len = length };
 }
 
@@ -215,7 +227,7 @@ test "a cluster ends where it ends whichever side it is found from" {
 }
 
 test "stray continuation bytes are a character each, both ways" {
-    const broken = [_]u8{0x80} ** 1000;
+    const broken = @as([1000]u8, @splat(0x80));
     try testing.expectEqual(@as(usize, 1), clusterEnd(&broken, 0));
     try testing.expectEqual(@as(usize, 999), clusterStart(&broken, 1000));
     try testing.expectEqual(@as(usize, 0), clusterStart(&broken, 1));

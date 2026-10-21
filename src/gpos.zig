@@ -113,7 +113,7 @@ pub const Kerning = struct {
     /// No error union, and that is deliberate - see the top of the file. Null
     /// is what a caller does something useful with: falls back to `kern`.
     pub fn read(file: File) ?Kerning {
-        const table = (file.table(@enumFromInt(sfnt.tag("GPOS"))) catch return null) orelse return null;
+        const table = (file.table(@fromBackingInt(sfnt.tag("GPOS"))) catch return null) orelse return null;
         return parse(table);
     }
 
@@ -231,7 +231,7 @@ pub const Kerning = struct {
         }
 
         fn add(self: *Found, index: u16) void {
-            if (std.mem.indexOfScalar(u16, self.items[0..self.len], index) != null) return;
+            if (std.mem.findScalar(u16, self.items[0..self.len], index) != null) return;
             if (self.len == self.items.len) return;
             self.items[self.len] = index;
             self.len += 1;

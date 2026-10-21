@@ -73,7 +73,7 @@ pub fn build(b: *std.Build) void {
 
         const run = b.addRunArtifact(exe);
         run.step.dependOn(b.getInstallStep());
-        if (b.args) |args| run.addArgs(args);
+        run.addPassthruArgs();
         b.step(example.step, example.about).dependOn(&run.step);
 
         // The examples carry their own tests, and they run with the

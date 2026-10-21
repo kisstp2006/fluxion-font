@@ -160,7 +160,7 @@ pub const Tag = enum(u32) {
 
     pub fn format(self: Tag, w: *std.Io.Writer) std.Io.Writer.Error!void {
         var text: [4]u8 = undefined;
-        std.mem.writeInt(u32, &text, @intFromEnum(self), .big);
+        std.mem.writeInt(u32, &text, @backingInt(self), .big);
         for (&text) |*c| {
             if (c.* < 0x20 or c.* > 0x7E) c.* = '.';
         }
@@ -267,7 +267,7 @@ pub const File = struct {
     pub fn find(self: File, wanted: Tag) Error!?Entry {
         var at = self.directory_at + 12;
         for (0..self.table_count) |_| {
-            const found: Tag = @enumFromInt(try self.bytes.int(u32, at));
+            const found: Tag = @fromBackingInt(try self.bytes.int(u32, at));
             if (found == wanted) {
                 return .{
                     .tag = found,
@@ -304,7 +304,7 @@ pub const File = struct {
         var at = self.directory_at + 12;
         for (0..count) |i| {
             buffer[i] = .{
-                .tag = @enumFromInt(try self.bytes.int(u32, at)),
+                .tag = @fromBackingInt(try self.bytes.int(u32, at)),
                 .offset = try self.bytes.int(u32, at + 8),
                 .length = try self.bytes.int(u32, at + 12),
             };
@@ -437,12 +437,12 @@ test "a cursor reads forwards and stops at the end" {
 }
 
 test "a tag is four characters as one number" {
-    try testing.expectEqual(@intFromEnum(Tag.head), tag("head"));
-    try testing.expectEqual(Tag.glyf, @as(Tag, @enumFromInt(tag("glyf"))));
+    try testing.expectEqual(@backingInt(Tag.head), tag("head"));
+    try testing.expectEqual(Tag.glyf, @as(Tag, @fromBackingInt(tag("glyf"))));
 
     // A tag nothing here knows is a number, not an error.
-    const unknown: Tag = @enumFromInt(tag("ZZZZ"));
-    try testing.expectEqual(tag("ZZZZ"), @intFromEnum(unknown));
+    const unknown: Tag = @fromBackingInt(tag("ZZZZ"));
+    try testing.expectEqual(tag("ZZZZ"), @backingInt(unknown));
 
     var text: [8]u8 = undefined;
     var w: std.Io.Writer = .fixed(&text);

@@ -26,8 +26,8 @@ pub const Bitmaps = struct {
     data: View,
 
     pub fn read(file: File) Error!?Bitmaps {
-        const index = try file.table(@enumFromInt(sfnt.tag("CBLC"))) orelse return null;
-        const data = try file.table(@enumFromInt(sfnt.tag("CBDT"))) orelse return null;
+        const index = try file.table(@fromBackingInt(sfnt.tag("CBLC"))) orelse return null;
+        const data = try file.table(@fromBackingInt(sfnt.tag("CBDT"))) orelse return null;
         if (try index.int(u32, 4) == 0) return null;
         return .{ .index = index, .data = data };
     }

@@ -55,9 +55,9 @@ pub const Glyphs = struct {
         if (after > capacity) return false;
         const tail = self.items[at + count .. self.len];
         if (with.len > count) {
-            std.mem.copyBackwards(u16, self.items[at + with.len .. after], tail);
+            @memmove(self.items[at + with.len .. after][0..tail.len], tail);
         } else {
-            std.mem.copyForwards(u16, self.items[at + with.len .. after], tail);
+            @memmove(self.items[at + with.len .. after][0..tail.len], tail);
         }
         @memcpy(self.items[at..][0..with.len], with);
         self.len = after;
@@ -73,7 +73,7 @@ pub const Gsub = struct {
     table: View,
 
     pub fn read(file: File) Error!?Gsub {
-        const table = try file.table(@enumFromInt(sfnt.tag("GSUB"))) orelse return null;
+        const table = try file.table(@fromBackingInt(sfnt.tag("GSUB"))) orelse return null;
         if (try table.int(u16, 0) != 1) return null;
         return .{ .table = table };
     }
@@ -102,7 +102,7 @@ pub const Gsub = struct {
                 if (index >= records) return;
                 const record = 2 + @as(usize, index) * 6;
                 const tag = try list.int(u32, record);
-                if (std.mem.indexOfScalar(u32, wanted, tag) == null) return;
+                if (std.mem.findScalar(u32, wanted, tag) == null) return;
                 const table = try list.from(try list.int(u16, record + 4));
                 const indices = try table.int(u16, 2);
                 for (0..indices) |k| {

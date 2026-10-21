@@ -57,6 +57,7 @@ const cbdt = @import("cbdt.zig");
 const cff = @import("cff.zig");
 const cmap = @import("cmap.zig");
 const colr = @import("colr.zig");
+const emoji = @import("emoji.zig");
 const glyf = @import("glyf.zig");
 const gpos = @import("gpos.zig");
 const gsub_table = @import("gsub.zig");
@@ -567,7 +568,7 @@ pub const Scaled = struct {
                 continue;
             };
             if (i + length > text.len) break;
-            const codepoint = std.unicode.utf8Decode(text[i..][0..length]) catch {
+            const codepoint = emoji.decodeOne(text[i..][0..length]) catch {
                 i += length;
                 continue;
             };

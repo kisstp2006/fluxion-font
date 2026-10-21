@@ -1,6 +1,6 @@
 # Fluxion Font
 
-A TrueType or OpenType file, and the pixels it describes. For Zig 0.16. No
+A TrueType or OpenType file, and the pixels it describes. For Zig 0.17. No
 dependencies.
 
 | Module | What it is |
@@ -264,7 +264,7 @@ machine with no fonts they skip rather than fail.
 
 ## Requirements
 
-Zig 0.16.0.
+Zig 0.17.0.
 
 ## License
 

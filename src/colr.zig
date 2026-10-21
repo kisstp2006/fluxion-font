@@ -48,7 +48,7 @@ pub const Palette = struct {
     first: u16,
 
     pub fn read(file: File) Error!?Palette {
-        const table = try file.table(@enumFromInt(sfnt.tag("CPAL"))) orelse return null;
+        const table = try file.table(@fromBackingInt(sfnt.tag("CPAL"))) orelse return null;
         if (try table.int(u16, 4) == 0) return null;
         return .{ .table = table, .entries = try table.int(u16, 2), .first = try table.int(u16, 12) };
     }
@@ -73,7 +73,7 @@ pub const Colr = struct {
     version: u16,
 
     pub fn read(file: File) Error!?Colr {
-        const table = try file.table(@enumFromInt(sfnt.tag("COLR"))) orelse return null;
+        const table = try file.table(@fromBackingInt(sfnt.tag("COLR"))) orelse return null;
         const version = try table.int(u16, 0);
         if (version > 1) return null;
         return .{ .table = table, .version = version };
