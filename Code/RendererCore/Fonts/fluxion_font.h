@@ -32,16 +32,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if defined(_WIN32) && defined(FX_FONT_SHARED)
-# ifdef FX_FONT_BUILD
-#  define FX_FONT_API __declspec(dllexport)
-# else
-#  define FX_FONT_API __declspec(dllimport)
-# endif
-#elif defined(FX_FONT_SHARED) && defined(FX_FONT_BUILD) && defined(__GNUC__)
-# define FX_FONT_API __attribute__((visibility("default")))
-#else
+#include "fluxion_basics.h"
+
+#if !defined(FX_FONT_SHARED)
 # define FX_FONT_API
+#elif defined(FX_FONT_BUILD)
+# define FX_FONT_API FX_EXPORT
+#else
+# define FX_FONT_API FX_IMPORT
 #endif
 
 #ifdef __cplusplus
