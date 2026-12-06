@@ -16,7 +16,7 @@
         "build.zig.zon",
         "src",
         "Code",
-        "examples",
+        "Data",
         "README.md",
         "LICENSE",
     },

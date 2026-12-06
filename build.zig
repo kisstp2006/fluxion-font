@@ -72,7 +72,7 @@ pub fn build(b: *std.Build) void {
     });
     bench_lib.linkLibrary(core);
     const bench_mod = b.createModule(.{
-        .root_source_file = b.path("bench/bench.zig"),
+        .root_source_file = b.path("Tools/Bench/bench.zig"),
         .target = target,
         .optimize = bench_optimize,
         .imports = &.{.{ .name = "fluxion_font", .module = bench_lib }},
@@ -104,7 +104,7 @@ pub fn build(b: *std.Build) void {
 
     for (examples) |example| {
         const example_mod = b.createModule(.{
-            .root_source_file = b.path(b.fmt("examples/{s}.zig", .{example.name})),
+            .root_source_file = b.path(b.fmt("Data/Samples/{s}.zig", .{example.name})),
             .target = target,
             .optimize = optimize,
             .imports = &.{.{ .name = "fluxion_font", .module = mod }},

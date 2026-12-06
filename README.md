@@ -18,6 +18,8 @@ maximum, its own sine, cosine and arc tangent).
 | `Code/RendererCore/Fonts/Managed/` | The C# binding, `Fluxion.RendererCore.Fonts`. |
 | `src/` | The Zig API, `fluxion_font`. |
 | `UnitTests/RendererCoreTest/Fonts/` | The C, C3 and C# tests, over one font built byte by byte and the same pixels pinned in each. |
+| `Tools/Bench/` | The benchmark (`zig build bench`). |
+| `Data/Samples/` | The examples. |
 
 The Zig modules:
 
