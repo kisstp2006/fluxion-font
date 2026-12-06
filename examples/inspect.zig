@@ -46,33 +46,32 @@ pub fn main(init: std.process.Init) !void {
 
     const bytes = try std.Io.Dir.cwd().readFileAlloc(init.io, path, gpa, .limited(32 << 20));
 
-    const file = try font.sfnt.File.init(bytes);
-    const head = try font.tables.Head.read(file);
-    const hhea = try font.tables.Hhea.read(file);
-    const maxp = try font.tables.Maxp.read(file);
-    const hmtx = try font.tables.Hmtx.read(file);
-    const characters = try font.cmap.Cmap.read(file);
+    const face: font.Font = try .init(bytes);
+    const p = face.parsed;
 
     try w.print("{s}\n", .{path});
-    try w.print("  {d} glyphs, em square {d} units\n", .{ maxp.glyph_count, head.units_per_em });
+    try w.print("  {d} glyphs, em square {d} units\n", .{ face.glyphCount(), p.units_per_em });
     try w.print("  ascender {d}, descender {d}, line {d} units\n", .{
-        hhea.ascender,
-        hhea.descender,
-        hhea.lineHeight(),
+        p.ascender,
+        p.descender,
+        @as(i32, p.ascender) - p.descender + p.line_gap,
     });
     try w.print("  character map format {d}{s}\n", .{
-        characters.format,
-        if (characters.symbol) ", symbol" else "",
+        p.cmap_format,
+        if (p.cmap_symbol != 0) ", symbol" else "",
     });
-    try w.print("  {s} outlines\n", .{if (file.isPostScript()) "PostScript" else "TrueType"});
+    try w.print("  {s} outlines\n", .{if (face.isPostScript()) "PostScript" else "TrueType"});
 
-    var entries: [64]font.sfnt.Entry = undefined;
-    const tables = try file.entries(&entries);
+    // The directory, read straight out of the file: sixteen bytes a table,
+    // the tag first.
     try w.print("  tables:", .{});
-    for (tables) |entry| try w.print(" {f}", .{entry.tag});
+    for (0..face.file.table_count) |k| {
+        const at = face.file.directory_at + 12 + 16 * k;
+        if (at + 4 <= bytes.len) try w.print(" {s}", .{bytes[at..][0..4]});
+    }
     try w.print("\n\n", .{});
 
-    try drawLine(gpa, w, file, head, hmtx, characters, text, size);
+    try drawLine(gpa, w, &face, text, size);
     try w.flush();
 }
 
@@ -85,43 +84,37 @@ pub fn main(init: std.process.Init) !void {
 fn drawLine(
     gpa: std.mem.Allocator,
     w: *std.Io.Writer,
-    file: font.sfnt.File,
-    head: font.tables.Head,
-    hmtx: font.tables.Hmtx,
-    characters: font.cmap.Cmap,
+    face: *const font.Font,
     text: []const u8,
     size: f32,
 ) !void {
-    const scale = size / @as(f32, @floatFromInt(head.units_per_em));
+    const line = face.at(size);
+    const scale = line.scale;
 
     // How wide the whole line is, so the canvas can be allocated once.
     var width: f32 = 0;
     var counting = (try std.unicode.Utf8View.init(text)).iterator();
     while (counting.nextCodepoint()) |codepoint| {
-        width += @as(f32, @floatFromInt(try hmtx.advance(characters.lookup(codepoint)))) * scale;
+        width += try line.advanceOf(codepoint);
     }
 
-    const hhea = try font.tables.Hhea.read(file);
-    const ascent = @as(f32, @floatFromInt(hhea.ascender)) * scale;
+    const ascent = line.ascent();
     const canvas_w: u32 = @intFromFloat(@ceil(width) + 2);
-    const canvas_h: u32 = @intFromFloat(@ceil(@as(f32, @floatFromInt(hhea.lineHeight())) * scale) + 2);
+    const canvas_h: u32 = @intFromFloat(@ceil(line.lineHeight()) + 2);
 
     const canvas = try gpa.alloc(u8, canvas_w * canvas_h);
     @memset(canvas, 0);
 
-    var shape: font.outline.Outline = .empty;
+    // Whichever kind of outline the font has: this function cannot tell.
+    var shape: font.Outline = .empty;
     defer shape.deinit(gpa);
-
-    // Whichever kind of outline the font has. The rest of this function
-    // cannot tell, and that is the point of `Outlines`.
-    const outlines: font.Outlines = try .read(file);
 
     var pen_x: f32 = 1;
     var letters = (try std.unicode.Utf8View.init(text)).iterator();
     while (letters.nextCodepoint()) |codepoint| {
-        const glyph = characters.lookup(codepoint);
+        const glyph = face.glyphFor(codepoint);
 
-        try outlines.outlineOf(gpa, glyph, &shape);
+        try face.outlineOf(gpa, glyph, &shape);
         if (!shape.isEmpty()) {
             const place: font.raster.Placement = .init(shape.bounds(), scale);
             place.apply(&shape);
@@ -146,7 +139,7 @@ fn drawLine(
             }
         }
 
-        pen_x += @as(f32, @floatFromInt(try hmtx.advance(glyph))) * scale;
+        pen_x += try line.advance(glyph);
     }
 
     for (0..canvas_h) |y| {
@@ -214,56 +207,51 @@ test "a real font opens, and its numbers are the ones a font has" {
     const bytes = try systemFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    const head = try font.tables.Head.read(file);
-    const hhea = try font.tables.Hhea.read(file);
-    const maxp = try font.tables.Maxp.read(file);
+    const face: font.Font = try .init(bytes);
+    const p = face.parsed;
 
-    try testing.expect(head.units_per_em >= 16);
-    try testing.expect(maxp.glyph_count > 100);
+    try testing.expect(p.units_per_em >= 16);
+    try testing.expect(face.glyphCount() > 100);
     // Up is positive and down is negative. A font that got this backwards
     // would draw every line on top of the one before it.
-    try testing.expect(hhea.ascender > 0);
-    try testing.expect(hhea.descender < 0);
-    try testing.expect(hhea.lineHeight() > head.units_per_em / 2);
+    try testing.expect(p.ascender > 0);
+    try testing.expect(p.descender < 0);
+    try testing.expect(@as(i32, p.ascender) - p.descender + p.line_gap > p.units_per_em / 2);
 }
 
 test "a real font finds the letters it obviously has" {
     const bytes = try systemFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    const characters = try font.cmap.Cmap.read(file);
+    const face: font.Font = try .init(bytes);
 
     for ("ABCabc0123 .,") |character| {
-        try testing.expect(characters.lookup(character) != font.notdef);
+        try testing.expect(face.glyphFor(character) != font.notdef);
     }
 
     // The same letter twice is the same glyph and two letters are not, which
     // is the cheapest check that the map is being read rather than invented.
-    const a = characters.lookup('a');
-    try testing.expectEqual(a, characters.lookup('a'));
-    try testing.expect(a != characters.lookup('b'));
+    const a = face.glyphFor('a');
+    try testing.expectEqual(a, face.glyphFor('a'));
+    try testing.expect(a != face.glyphFor('b'));
 
     // A codepoint nothing has is notdef, and that is an answer rather than
     // an error.
-    try testing.expectEqual(font.notdef, characters.lookup(0x10FFFD));
+    try testing.expectEqual(font.notdef, face.glyphFor(0x10FFFD));
 }
 
 test "a real capital H has two uprights and a gap between them" {
     const bytes = try systemFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    const head = try font.tables.Head.read(file);
-    const characters = try font.cmap.Cmap.read(file);
+    const face: font.Font = try .init(bytes);
 
-    var shape: font.outline.Outline = .empty;
+    var shape: font.Outline = .empty;
     defer shape.deinit(testing.allocator);
-    try (try font.Outlines.read(file)).outlineOf(testing.allocator, characters.lookup('H'), &shape);
+    try face.outlineOf(testing.allocator, face.glyphFor('H'), &shape);
     try testing.expect(!shape.isEmpty());
 
-    const scale = 64.0 / @as(f32, @floatFromInt(head.units_per_em));
+    const scale = 64.0 / @as(f32, @floatFromInt(face.parsed.units_per_em));
     const place: font.raster.Placement = .init(shape.bounds(), scale);
     place.apply(&shape);
 
@@ -286,18 +274,16 @@ test "a real lowercase o is a ring with a hole in it" {
     const bytes = try systemFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    const head = try font.tables.Head.read(file);
-    const characters = try font.cmap.Cmap.read(file);
+    const face: font.Font = try .init(bytes);
 
-    var shape: font.outline.Outline = .empty;
+    var shape: font.Outline = .empty;
     defer shape.deinit(testing.allocator);
-    try (try font.Outlines.read(file)).outlineOf(testing.allocator, characters.lookup('o'), &shape);
+    try face.outlineOf(testing.allocator, face.glyphFor('o'), &shape);
 
     // Two contours: the outside and the inside.
     try testing.expectEqual(2, shape.contourCount());
 
-    const scale = 48.0 / @as(f32, @floatFromInt(head.units_per_em));
+    const scale = 48.0 / @as(f32, @floatFromInt(face.parsed.units_per_em));
     const place: font.raster.Placement = .init(shape.bounds(), scale);
     place.apply(&shape);
 
@@ -315,16 +301,14 @@ test "a real space has an advance and no pixels" {
     const bytes = try systemFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    const hmtx = try font.tables.Hmtx.read(file);
-    const characters = try font.cmap.Cmap.read(file);
+    const face: font.Font = try .init(bytes);
 
-    const space = characters.lookup(' ');
-    try testing.expect(try hmtx.advance(space) > 0);
+    const space = face.glyphFor(' ');
+    try testing.expect(try face.advance(space) > 0);
 
-    var shape: font.outline.Outline = .empty;
+    var shape: font.Outline = .empty;
     defer shape.deinit(testing.allocator);
-    try (try font.Outlines.read(file)).outlineOf(testing.allocator, space, &shape);
+    try face.outlineOf(testing.allocator, space, &shape);
     try testing.expect(shape.isEmpty());
 }
 
@@ -336,22 +320,20 @@ test "every glyph in a real font reads without a bounds error" {
     const bytes = try systemFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    const maxp = try font.tables.Maxp.read(file);
-    const table: font.Outlines = try .read(file);
+    const face: font.Font = try .init(bytes);
 
-    var shape: font.outline.Outline = .empty;
+    var shape: font.Outline = .empty;
     defer shape.deinit(testing.allocator);
 
     var drawn: usize = 0;
-    for (0..maxp.glyph_count) |i| {
-        try table.outlineOf(testing.allocator, @intCast(i), &shape);
+    for (0..face.glyphCount()) |i| {
+        try face.outlineOf(testing.allocator, @intCast(i), &shape);
         if (!shape.isEmpty()) drawn += 1;
     }
 
     // And most of them had something in them, which says the loop was
     // reading outlines rather than quietly finding nothing.
-    try testing.expect(drawn > maxp.glyph_count / 2);
+    try testing.expect(drawn > face.glyphCount() / 2);
 }
 
 /// A PostScript-flavoured OpenType font from the system, or null. See
@@ -377,27 +359,23 @@ test "every glyph in a real PostScript font runs without an error, and an H is s
     const bytes = try systemPostScriptFont(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(bytes);
 
-    const file = try font.sfnt.File.init(bytes);
-    try testing.expect(file.isPostScript());
-    const head = try font.tables.Head.read(file);
-    const maxp = try font.tables.Maxp.read(file);
-    const characters = try font.cmap.Cmap.read(file);
-    const table: font.Outlines = try .read(file);
+    const face: font.Font = try .init(bytes);
+    try testing.expect(face.isPostScript());
 
-    var shape: font.outline.Outline = .empty;
+    var shape: font.Outline = .empty;
     defer shape.deinit(testing.allocator);
 
     var drawn: usize = 0;
-    for (0..maxp.glyph_count) |i| {
-        try table.outlineOf(testing.allocator, @intCast(i), &shape);
+    for (0..face.glyphCount()) |i| {
+        try face.outlineOf(testing.allocator, @intCast(i), &shape);
         if (!shape.isEmpty()) drawn += 1;
     }
-    try testing.expect(drawn > maxp.glyph_count / 2);
+    try testing.expect(drawn > face.glyphCount() / 2);
 
-    try table.outlineOf(testing.allocator, characters.lookup('H'), &shape);
+    try face.outlineOf(testing.allocator, face.glyphFor('H'), &shape);
     try testing.expect(!shape.isEmpty());
 
-    const scale = 64.0 / @as(f32, @floatFromInt(head.units_per_em));
+    const scale = 64.0 / @as(f32, @floatFromInt(face.parsed.units_per_em));
     const place: font.raster.Placement = .init(shape.bounds(), scale);
     place.apply(&shape);
 

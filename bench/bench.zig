@@ -95,7 +95,7 @@ pub fn main(init: std.process.Init) !void {
     if (text_file) |f| {
         var op: OpenFont = .{ .bytes = f.bytes };
         if (try bench.measure("open-text-face", &op)) |t| {
-            try bench.add("open-text-face", t, f.bytes.len, "\"font\": \"{s}\", \"glyphs\": {d}, \"gpos_kerning\": {}", .{ f.name, text_face.?.glyphCount(), text_face.?.pairs != null });
+            try bench.add("open-text-face", t, f.bytes.len, "\"font\": \"{s}\", \"glyphs\": {d}, \"gpos_kerning\": {}", .{ f.name, text_face.?.glyphCount(), text_face.?.parsed.kern_count != 0 });
         }
     } else try bench.skip("open-text-face", "no text font");
     if (cjk_file) |f| {
@@ -194,7 +194,7 @@ pub fn main(init: std.process.Init) !void {
         var kern: KernPairs = .{ .face = face, .glyphs = try glyphsOf(arena, face, &letters) };
         if (try bench.measure("kern-pairs-letters-2704", &kern)) |t| {
             try bench.add("kern-pairs-letters-2704", t, 0, "\"pairs\": 2704, \"kerned_pairs\": {d}, \"ns_per_pair\": {d:.2}, \"source\": \"{s}\", \"font\": \"{s}\"", .{
-                kern.nonzero, per(t.ns_median, 2704), if (face.pairs != null) "GPOS" else "kern", text_file.?.name,
+                kern.nonzero, per(t.ns_median, 2704), if (face.parsed.kern_count != 0) "GPOS" else "kern", text_file.?.name,
             });
         }
     } else try bench.skip("measure-*", "no text font");

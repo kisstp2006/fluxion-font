@@ -1,23 +1,32 @@
 # Fluxion Font
 
-A TrueType or OpenType file, and the pixels it describes. For Zig 0.17. No
-dependencies.
+A TrueType or OpenType file, and the pixels it describes - in C, with Zig,
+C3 and C# on top. No dependencies.
+
+The work is done by a C core (`Code/RendererCore/Fonts`) that every
+language calls, so a glyph comes out the same bytes whether Zig, C, C3 or C#
+drew it: the parsing, the outlines, the rasteriser, the colour glyphs, the
+kerning and the emoji clusters are all there, written so their floating
+point is bit-for-bit reproducible (no fused multiply-add, IEEE minimum and
+maximum, its own sine, cosine and arc tangent).
+
+| Where | What it is |
+| --- | --- |
+| `Code/RendererCore/Fonts/fluxion_font.h` | The C API: `fx_font_*`. |
+| `Code/RendererCore/Fonts/Implementation/` | The C core: `tables.c` (the file, `cmap`, metrics, opening), `outlines.c` (`glyf` and `CFF `), `raster.c`, `color.c` (`COLR`/`CPAL`, `CBLC`/`CBDT`), `layout.c` (`GPOS`/`kern`, `GSUB`, emoji clusters, fallback). |
+| `Code/RendererCore/Fonts/C3/` | The C3 module, `fluxion::renderercore::font`. |
+| `Code/RendererCore/Fonts/Managed/` | The C# binding, `Fluxion.RendererCore.Fonts`. |
+| `src/` | The Zig API, `fluxion_font`. |
+| `UnitTests/RendererCoreTest/Fonts/` | The C, C3 and C# tests, over one font built byte by byte and the same pixels pinned in each. |
+
+The Zig modules:
 
 | Module | What it is |
 | --- | --- |
 | `Font` | A font opened: the tables parsed, and what a renderer asks. The front door. |
-| `sfnt` | The container a font file is: a directory of tables, read without believing any of it. |
-| `tables` | The ones every font has - `head`, `hhea`, `maxp`, `OS/2`, `hmtx` - as structs. |
-| `cmap` | A character to the glyph that draws it. Formats 0, 4, 6 and 12. |
-| `glyf` | A TrueType glyph to its outline, composites included. |
-| `cff` | A PostScript glyph to its outline, by running its charstring. |
 | `outline` | The shape itself: closed contours of lines and curves, quadratic or cubic. |
 | `raster` | The outline to coverage, with the edges smoothed. |
-| `colr` | A colour glyph - `COLR` layers or paints, `CPAL` colours - to RGBA. |
-| `cbdt` | A colour glyph kept as a picture (`CBLC`, `CBDT`): its PNG and where it sits. |
-| `gsub` | The `GSUB` substitutions that put an emoji sequence together. |
-| `gpos` | The `GPOS` pair adjustments a modern font keeps its kerning in, found once when the font opens. |
-| `layout` | The coverage and class tables `gsub` and `gpos` are built on. |
+| `gsub` | The glyphs `Font.substitute` puts an emoji sequence together in. |
 | `emoji` | Where one emoji's characters end: selectors, skin tones, joiners, flags, keycaps. |
 | `fallback` | Which of several fonts draws each part of a run of text. |
 
@@ -104,14 +113,10 @@ that do - which also means it builds for `wasm32-freestanding` unchanged.
 ## The path a glyph takes
 
 ```
-bytes ──▶ sfnt ──▶ cmap ──▶ glyf | cff ──▶ outline ──▶ raster ──▶ coverage
-        directory  'H' is   glyph 43     contours   pixels
-        of tables  glyph 43 is these     of curves
+bytes ──▶ directory ──▶ cmap ──▶ glyf | CFF ──▶ outline ──▶ raster ──▶ coverage
+          of tables     'H' is   glyph 43       contours    pixels
+                        glyph 43 is these       of curves
 ```
-
-Each step is a module, and each can be used on its own: a tool that lists
-tables needs `sfnt`; a validator that walks every glyph needs `glyf` or
-`cff`; a renderer needs all of them, and holds a `Font` instead.
 
 The fork in the middle is the one thing about OpenType worth knowing before
 opening a file. A TrueType font stores each glyph as rings of points in
@@ -119,17 +124,17 @@ opening a file. A TrueType font stores each glyph as rings of points in
 `.otf` a foundry sells, and most of what is served as a webfont - stores each
 glyph as a **charstring** in `CFF `: a small program in a stack language,
 with cubic curves, subroutines and hints, that a reader runs to find out what
-the glyph looks like. `Font.Outlines` holds whichever the file has, and
-everything above it gets an `outline.Outline` either way.
+the glyph looks like. Either way it comes out as an `Outline`.
 
 ## Nothing here trusts the file
 
 A font is a file that arrives from somewhere - downloaded, embedded in a
 document, picked up off the system - and a table directory is a list of
 offsets that a malformed one can point anywhere. So there is no pointer
-arithmetic in this library at all: `sfnt.View` holds a slice, every read is
-bounds-checked against it, and an offset past the end is `error.OutOfBounds`
-rather than a surprise.
+arithmetic that is not checked first: every read is bounds-checked against
+the table it is in, and an offset past the end is `error.OutOfBounds`
+(`FX_FONT_OUT_OF_BOUNDS`) rather than a surprise - the same error, at the same
+read, in every language.
 
 That costs a comparison per field and it is worth it. A glyph is read once
 into an atlas that is then used for the life of the program: the parse happens
@@ -141,10 +146,9 @@ real files rather than hypothetical ones:
 
 - **A table whose length runs past the end of the file** is clipped to it
   rather than refused. Fonts in the wild do this to their last table.
-- **A composite glyph that refers to itself** stops at
-  `glyf.max_composite_depth` with an error, rather than recursing until the
-  stack runs out. A charstring subroutine that calls itself stops the same
-  way at `cff.max_subroutine_depth`.
+- **A composite glyph that refers to itself** stops eight deep with an
+  error, rather than recursing until the stack runs out. A charstring
+  subroutine that calls itself stops the same way, ten deep.
 
 ## The rasteriser
 
@@ -246,26 +250,33 @@ at a PNG.
 ## Build
 
 ```bash
-zig build test        # the suite
-zig build example     # a font, described and drawn
-zig build docs        # API docs into zig-out/docs
-zig build bench       # rasterising, atlas filling, measuring timed; -- --out font.json
+zig build test         # the Zig suite, and the C one
+zig build test-native  # the C API from C
+zig build test-c3      # the C3 module (-Dc3c=<path to c3c>)
+zig build test-managed # the C# binding (.NET 10; -Ddotnet=<path>)
+zig build native       # the C core as a static and a shared library, with its header
+zig build example      # a font, described and drawn
+zig build docs         # API docs into zig-out/docs
+zig build bench        # rasterising, atlas filling, measuring timed; -- --out font.json
 ```
 
-The tests come in two halves. The **unit tests build their font files byte by
-byte** - a directory with a table that lies about its length, a `cmap` segment
-that points into a shared array, a composite glyph that refers to itself -
-because a real font cannot tell you what happens when an offset is wrong, no
-real font having a wrong one. The **integration tests open a font off this
-machine** and check the pixels: that a capital `H` is two runs of ink near the
-top and one at the crossbar, that an `o` has a hole in the middle, that a
-space has an advance and no pixels, and that every glyph in the font - three
-thousand of them, composites included - reads without a bounds error. On a
-machine with no fonts they skip rather than fail.
+The C core is a library of its own, always optimised, so a Debug build of a
+program pays no -O0 for its pixels. Built static it needs no C library - the
+program it is linked into, or its compiler's runtime, has the few functions it calls - which is
+what lets it build for Android with nothing more.
+
+The **integration tests open a font off this machine** and check the
+pixels: that a capital `H` is two runs of ink near the top and one at the
+crossbar, that an `o` has a hole in the middle, that a space has an advance
+and no pixels, and that every glyph in the font - three thousand of them,
+composites included - reads without a bounds error. On a machine with no
+fonts they skip rather than fail. The **binding tests share one font built
+byte by byte** and pin its pixels, so each language is held to the same
+bytes.
 
 ## Requirements
 
-Zig 0.17.0.
+Zig 0.17.0. For the bindings: c3c 0.8 and the .NET 10 SDK.
 
 ## License
 

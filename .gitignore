@@ -52,3 +52,7 @@ vgcore.*
 ._*
 Thumbs.db
 desktop.ini
+
+# What dotnet builds the C# binding and its tests into.
+**/bin/
+**/obj/
