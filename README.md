@@ -249,6 +249,7 @@ at a PNG.
 zig build test        # the suite
 zig build example     # a font, described and drawn
 zig build docs        # API docs into zig-out/docs
+zig build bench       # rasterising, atlas filling, measuring timed; -- --out font.json
 ```
 
 The tests come in two halves. The **unit tests build their font files byte by

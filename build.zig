@@ -38,6 +38,27 @@ pub fn build(b: *std.Build) void {
     const docs_step = b.step("docs", "Generate API documentation into zig-out/docs");
     docs_step.dependOn(&install_docs.step);
 
+    // zig build bench [-- --out font.json]: opening, rasterising, atlas
+    // filling and kerned measuring, timed, on the system's fonts read as it
+    // runs. Always optimised, the library too: a debug build's timings say
+    // nothing.
+    const bench_optimize: std.lang.Optimize = if (optimize == .debug) .fast else optimize;
+    const bench_lib = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = bench_optimize,
+    });
+    const bench_mod = b.createModule(.{
+        .root_source_file = b.path("bench/bench.zig"),
+        .target = target,
+        .optimize = bench_optimize,
+        .imports = &.{.{ .name = "fluxion_font", .module = bench_lib }},
+    });
+    const bench = b.addExecutable(.{ .name = "fluxion-font-bench", .root_module = bench_mod });
+    const run_bench = b.addRunArtifact(bench);
+    run_bench.addPassthruArgs();
+    b.step("bench", "Time rasterising, atlas filling and kerned measuring").dependOn(&run_bench.step);
+
     // -------------------------------------------------------------------
     // Examples
     // -------------------------------------------------------------------
