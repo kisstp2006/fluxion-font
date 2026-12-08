@@ -84,7 +84,12 @@ public sealed unsafe class Font : IDisposable
         if (pin.IsAllocated) pin.Free();
     }
 
-    internal void* Handle => font != null ? font : throw new ObjectDisposedException(nameof(Font));
+
+    internal void* Pointer => font != null ? font : throw new ObjectDisposedException(nameof(Font));
+
+    /// <summary>The fx_font the C core reads, for another library's C API that
+    /// takes one (fluxion-ui's renderers); valid while this is not disposed.</summary>
+    public nint Handle => (nint)Pointer;
 
     private static void Check(int status)
     {
@@ -101,27 +106,27 @@ public sealed unsafe class Font : IDisposable
         return count;
     }
 
-    public bool IsPostScript => Native.fx_font_is_postscript(Handle) != 0;
-    public ushort GlyphCount => Native.fx_font_glyph_count(Handle);
-    public ushort GlyphFor(int codepoint) => Native.fx_font_glyph_for(Handle, (uint)codepoint);
+    public bool IsPostScript => Native.fx_font_is_postscript(Pointer) != 0;
+    public ushort GlyphCount => Native.fx_font_glyph_count(Pointer);
+    public ushort GlyphFor(int codepoint) => Native.fx_font_glyph_for(Pointer, (uint)codepoint);
     public bool Has(int codepoint) => GlyphFor(codepoint) != 0;
-    public float ScaleFor(float pixelsPerEm) => Native.fx_font_scale_for(Handle, pixelsPerEm);
-    public float Ascent(float scale) => Native.fx_font_ascent(Handle, scale);
-    public float Descent(float scale) => Native.fx_font_descent(Handle, scale);
-    public float LineHeight(float scale) => Native.fx_font_line_height(Handle, scale);
-    public bool HasColor(ushort glyph) => Native.fx_font_has_color(Handle, glyph) != 0;
+    public float ScaleFor(float pixelsPerEm) => Native.fx_font_scale_for(Pointer, pixelsPerEm);
+    public float Ascent(float scale) => Native.fx_font_ascent(Pointer, scale);
+    public float Descent(float scale) => Native.fx_font_descent(Pointer, scale);
+    public float LineHeight(float scale) => Native.fx_font_line_height(Pointer, scale);
+    public bool HasColor(ushort glyph) => Native.fx_font_has_color(Pointer, glyph) != 0;
 
     public ushort Advance(ushort glyph)
     {
         ushort value;
-        Check(Native.fx_font_advance(Handle, glyph, &value));
+        Check(Native.fx_font_advance(Pointer, glyph, &value));
         return value;
     }
 
     public short Kern(ushort left, ushort right)
     {
         short value;
-        Check(Native.fx_font_kern(Handle, left, right, &value));
+        Check(Native.fx_font_kern(Pointer, left, right, &value));
         return value;
     }
 
@@ -130,7 +135,7 @@ public sealed unsafe class Font : IDisposable
     {
         byte[] utf8 = Encoding.UTF8.GetBytes(text);
         float width;
-        fixed (byte* p = utf8) Check(Native.fx_font_measure(Handle, scale, p, (nuint)utf8.Length, &width));
+        fixed (byte* p = utf8) Check(Native.fx_font_measure(Pointer, scale, p, (nuint)utf8.Length, &width));
         return width;
     }
 
@@ -141,7 +146,7 @@ public sealed unsafe class Font : IDisposable
         Native.fx_font_outline shape = default;
         try
         {
-            Check(Native.fx_font_outline_of(Handle, &a, glyph, &shape));
+            Check(Native.fx_font_outline_of(Pointer, &a, glyph, &shape));
             bounds = Native.fx_font_outline_bounds(&shape);
             contours = (int)Native.fx_font_outline_contours(&shape);
             return new ReadOnlySpan<Command>(shape.commands, (int)shape.len).ToArray();
@@ -164,7 +169,7 @@ public sealed unsafe class Font : IDisposable
     {
         var a = Native.Allocator;
         Native.fx_font_rendered r;
-        Check(Native.fx_font_render(Handle, &a, glyph, scale, &r));
+        Check(Native.fx_font_render(Pointer, &a, glyph, scale, &r));
         return Take(r, 1);
     }
 
@@ -200,7 +205,7 @@ public sealed unsafe class Font : IDisposable
         decoding = decode;
         try
         {
-            Check(Native.fx_font_render_color(Handle, &a, glyph, pixelsPerEm, fg, decode != null ? &Decode : null, null, &r, &found));
+            Check(Native.fx_font_render_color(Pointer, &a, glyph, pixelsPerEm, fg, decode != null ? &Decode : null, null, &r, &found));
         }
         finally
         {
@@ -215,7 +220,7 @@ public sealed unsafe class Font : IDisposable
     {
         byte[] utf8 = Encoding.UTF8.GetBytes(text);
         void** handles = stackalloc void*[faces.Length];
-        for (int k = 0; k < faces.Length; k++) handles[k] = faces[k].Handle;
+        for (int k = 0; k < faces.Length; k++) handles[k] = faces[k].Pointer;
         float width;
         fixed (byte* p = utf8) Check(Native.fx_font_fallback_measure(handles, (nuint)faces.Length, pixelsPerEm, p, (nuint)utf8.Length, &width));
         return width;

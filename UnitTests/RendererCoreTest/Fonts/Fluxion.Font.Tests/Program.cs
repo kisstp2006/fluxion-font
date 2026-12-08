@@ -45,6 +45,7 @@ static class Program
         using (var font = new Font(Fixture))
         {
             Check(font.GlyphCount == 3, "glyph count");
+            Check(font.Handle != 0, "handle for another library's C API");
             Check(font.GlyphFor('A') == 1 && font.GlyphFor('B') == 2 && font.GlyphFor('C') == 0, "cmap");
             Check(!font.IsPostScript, "TrueType");
             Check(font.Advance(2) == 600, "advance");
