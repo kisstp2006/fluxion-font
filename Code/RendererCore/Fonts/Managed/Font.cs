@@ -139,6 +139,14 @@ public sealed unsafe class Font : IDisposable
         return width;
     }
 
+    /// <summary>How wide UTF-8 text is at scale, kerned: nothing copied or made.</summary>
+    public float Measure(float scale, ReadOnlySpan<byte> utf8)
+    {
+        float width;
+        fixed (byte* p = utf8) Check(Native.fx_font_measure(Pointer, scale, p, (nuint)utf8.Length, &width));
+        return width;
+    }
+
     /// <summary>A glyph's shape in font units, y up.</summary>
     public Command[] OutlineOf(ushort glyph, out Bounds bounds, out int contours)
     {
