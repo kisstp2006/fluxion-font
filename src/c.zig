@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The C core as Zig sees it: `Code/RendererCore/Fonts/fluxion_font.h`,
 //! translated, with its statuses as this library's errors and a Zig

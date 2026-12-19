@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The C# binding against the font the C, Zig and C3 tests open, with the
 // same pixels pinned. Run with `zig build test-managed`.
 using System.Text;

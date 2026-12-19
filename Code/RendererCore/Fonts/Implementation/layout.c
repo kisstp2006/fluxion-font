@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-2-Clause */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Fluxion Font - layout: coverage, GPOS and kern kerning, GSUB, UTF-8, emoji clusters and fallback. */
 #include "internal.h"
 

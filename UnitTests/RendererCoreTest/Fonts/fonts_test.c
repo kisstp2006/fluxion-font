@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-2-Clause */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The C API against a font built byte by byte (the same one the Zig, C3 and
    C# tests open), and every pixel of it pinned: the numbers here are the
    ones every binding has to give. Run with `zig build test-native`. */

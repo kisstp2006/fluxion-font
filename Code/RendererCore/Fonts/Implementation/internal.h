@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-2-Clause */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /*
  * Fluxion Font - what the C core's files share. See ../fluxion_font.h.
  *

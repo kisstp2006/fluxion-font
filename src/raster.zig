@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! An outline to coverage: eight bits a pixel, the edges antialiased by the
 //! exact area each pixel has inside the shape (signed-area accumulation, as

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Opening fonts, rasterising glyphs, filling an atlas with them, and
 //! measuring kerned text, timed.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 <*
  Fluxion Font for C3: a TrueType or OpenType file, and the pixels it
  describes, through its C core (../fluxion_font.h). Link the static library

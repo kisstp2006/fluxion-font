@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-2-Clause */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Fluxion Font - the font file: its directory, cmap, metrics and opening. */
 #include "internal.h"
 

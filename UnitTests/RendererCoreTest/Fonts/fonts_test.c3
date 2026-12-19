@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The C3 module against the font the C, Zig and C# tests open, with the
 // same pixels pinned. Run with `zig build test-c3 -Dc3c=<path to c3c>`.
 module fluxion::renderercore::font::tests;

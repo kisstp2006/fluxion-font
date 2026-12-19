@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The shape of a glyph: closed contours of straight lines, quadratic
 //! curves (TrueType) and cubic ones (PostScript), in font units with y up.

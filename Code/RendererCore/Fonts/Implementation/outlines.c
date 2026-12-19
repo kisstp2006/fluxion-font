@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: BSD-2-Clause */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Fluxion Font - outlines: building, transforming, and reading them from glyf and CFF. */
 #include "internal.h"
 

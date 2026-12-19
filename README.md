@@ -282,9 +282,7 @@ Zig 0.17.0. For the bindings: c3c 0.8 and the .NET 10 SDK.
 
 ## License
 
-`SPDX-License-Identifier: BSD-2-Clause`
+`SPDX-License-Identifier: MIT OR Apache-2.0`
 
-[BSD 2-Clause](LICENSE). Fluxion libraries are licensed by layer: the
-foundation is CC0, the engine infrastructure is BSL-1.0, and what builds on
-top of it - this, and [Fluxion UI](https://github.com/kisstp2006/fluxion-ui) -
-is BSD.
+MIT OR Apache-2.0, at your option: [LICENSE-MIT](LICENSE-MIT) and
+[LICENSE-APACHE](LICENSE-APACHE). Every Fluxion library is under the same two.
