@@ -262,6 +262,10 @@ zig build docs         # API docs into zig-out/docs
 zig build bench        # rasterising, atlas filling, measuring timed; -- --out font.json
 ```
 
+On an x86-64 computer it is built for processors with AVX2 and FMA (x86-64-v3),
+whichever computer that is. `-Dcpu=` names another, `-Dcpu=native` its own; with
+`-Dtarget=` alone it is the plainest of that kind.
+
 The C core is a library of its own, always optimised, so a Debug build of a
 program pays no -O0 for its pixels. Built static it needs no C library - the
 program it is linked into, or its compiler's runtime, has the few functions it calls - which is
